@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Motion Graphics Nebula — Interactive 3D Experience</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #03030a;
+      --glass: rgba(10, 12, 26, 0.58);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --glass-hover: rgba(255, 255, 255, 0.08);
+      --text: #f3f5ff;
+      --muted: rgba(226, 232, 255, 0.68);
+      --accent: #38e8ff;
+      --accent-2: #ff47c2;
+      --accent-3: #ffd166;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #0c0d28 0%, #040410 55%, #010105 100%);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; }
+    canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+
+    .scrim {
+      position: fixed; inset: 0; pointer-events: none; z-index: 2;
+      background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(2, 3, 10, 0.52) 100%);
+    }
+
+    .hud {
+      position: fixed; inset: 0; z-index: 10; pointer-events: none;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hud.hidden { opacity: 0; }
+    .hud.hidden * { pointer-events: none !important; }
+
+    .title-card {
+      position: fixed; top: 22px; left: 24px; pointer-events: auto;
+      display: flex; flex-direction: column; gap: 4px;
+      padding: 12px 16px; border-radius: 16px;
+      background: var(--glass); border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+    }
+
+    .eyebrow {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 10px; font-weight: 600; letter-spacing: 0.22em;
+      text-transform: uppercase; color: var(--accent);
+    }
+
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 12px var(--accent);
+      animation: pulseDot 2.2s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.35); opacity: 1; }
+    }
+
+    .title-card h1 {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1;
+      background: linear-gradient(120deg, #ffffff 0%, #c8f5ff 55%, #ffd9f4 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle { font-size: 11px; color: var(--muted); letter-spacing: 0.02em; }
+
+    .telemetry {
+      position: fixed; top: 22px; right: 24px; pointer-events: auto;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 12px; border-radius: 999px;
+      background: var(--glass); border: 1px solid var(--glass-border);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      font-size: 11px; font-weight: 500; color: var(--text); letter-spacing: 0.04em;
+    }
+
+    .chip-btn { cursor: pointer; transition: background 0.2s, border-color 0.2s, transform 0.15s; }
+    .chip-btn:hover { background: var(--glass-hover); border-color: rgba(255, 255, 255, 0.32); }
+    .chip-btn:active { transform: scale(0.96); }
+    .chip-btn.active { border-color: var(--accent); box-shadow: 0 0 18px rgba(56, 232, 255, 0.25); color: #e6fcff; }
+
+    .hints {
+      position: fixed; bottom: 22px; left: 24px;
+      display: flex; flex-wrap: wrap; gap: 8px; max-width: 440px;
+      font-size: 11px; color: var(--muted);
+    }
+
+    .hint-pill {
+      padding: 6px 10px; border-radius: 999px;
+      background: rgba(8, 10, 22, 0.48); border: 1px solid rgba(255, 255, 255, 0.1);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+
+    .hint-pill kbd {
+      font-family: 'Space Grotesk', sans-serif; font-size: 10px; font-weight: 600;
+      padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, 0.12);
+      color: #fff; margin-right: 4px;
+    }
+
+    .dock {
+      position: fixed; bottom: 22px; right: 24px;
+      width: 288px; max-width: calc(100vw - 32px); pointer-events: auto;
+      border-radius: 20px; background: var(--glass); border: 1px solid var(--glass-border);
+      backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.55); overflow: hidden;
+    }
+
+    .dock-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); cursor: pointer;
+    }
+
+    .dock-header span {
+      font-family: 'Space Grotesk', sans-serif; font-size: 12px; font-weight: 600;
+      letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.88);
+    }
+
+    .dock-toggle {
+      font-size: 16px; line-height: 1; color: var(--muted);
+      transition: transform 0.25s; background: none; border: none; cursor: pointer;
+    }
+
+    .dock.collapsed .dock-body { display: none; }
+    .dock.collapsed .dock-header { border-bottom: none; }
+    .dock.collapsed .dock-toggle { transform: rotate(180deg); }
+
+    .dock-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+    .section-label { font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+
+    .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .seg-btn {
+      padding: 7px 6px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04);
+      color: var(--muted); font-size: 11px; font-weight: 500; cursor: pointer; transition: all 0.2s;
+    }
+    .seg-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+    .seg-btn.active {
+      background: linear-gradient(135deg, rgba(56, 232, 255, 0.25), rgba(255, 71, 194, 0.22));
+      border-color: rgba(56, 232, 255, 0.55); color: #fff;
+      box-shadow: 0 0 16px rgba(56, 232, 255, 0.18);
+    }
+
+    .palettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .swatch-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      padding: 6px 4px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.03);
+      cursor: pointer; color: var(--muted); font-size: 10px; transition: all 0.2s;
+    }
+    .swatch-btn.active { border-color: rgba(255, 255, 255, 0.65); color: #fff; background: rgba(255, 255, 255, 0.1); }
+    .swatch { width: 100%; height: 14px; border-radius: 5px; }
+
+    .slider-row { display: flex; flex-direction: column; gap: 5px; }
+    .slider-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+    .slider-meta strong { font-family: 'Space Grotesk', sans-serif; color: var(--text); font-weight: 500; }
+
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+      border-radius: 999px; background: rgba(255, 255, 255, 0.16); outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%;
+      background: #fff; border: 2px solid var(--accent);
+      box-shadow: 0 0 10px rgba(56, 232, 255, 0.6); cursor: pointer;
+    }
+
+    .action-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 2px; }
+    .primary-btn, .secondary-btn {
+      padding: 9px 10px; border-radius: 12px; font-size: 11px; font-weight: 600;
+      letter-spacing: 0.04em; cursor: pointer; border: none; transition: transform 0.15s, box-shadow 0.2s;
+    }
+    .primary-btn {
+      background: linear-gradient(135deg, #2bd8ff 0%, #c84cff 100%);
+      color: #050512; box-shadow: 0 8px 22px rgba(92, 162, 255, 0.35);
+    }
+    .primary-btn:active { transform: scale(0.96); }
+    .secondary-btn { background: rgba(255, 255, 255, 0.08); color: var(--text); border: 1px solid rgba(255, 255, 255, 0.14); }
+    .secondary-btn.active { border-color: var(--accent-3); background: rgba(255, 209, 102, 0.16); color: #fff6dc; }
+
+    #fallback {
+      position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+      text-align: center; padding: 32px; z-index: 30;
+      background: radial-gradient(circle at 30% 30%, #24114c, #070b1e 55%, #020208);
+    }
+    #fallback h2 { font-family: 'Space Grotesk', sans-serif; font-size: 24px; margin-bottom: 10px; }
+    #fallback p { color: var(--muted); max-width: 420px; font-size: 14px; line-height: 1.5; }
+
+    @media (max-width: 680px) {
+      .title-card { top: 14px; left: 14px; padding: 10px 13px; }
+      .title-card h1 { font-size: 16px; }
+      .telemetry { top: 14px; right: 14px; }
+      .hints { display: none; }
+      .dock { bottom: 14px; right: 14px; left: 14px; width: auto; }
+    }
+    @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div class="scrim"></div>
+
+  <div class="hud" id="hud">
+    <div class="title-card">
+      <div class="eyebrow"><span class="dot"></span> WebGL Motion System</div>
+      <h1>Motion Graphics Nebula</h1>
+      <div class="subtitle">Domain-Warped GLSL · Curl Advection · Instanced Astrolabe</div>
+    </div>
+
+    <div class="telemetry">
+      <div class="chip" id="fps-badge">-- FPS</div>
+      <button class="chip chip-btn" id="btn-audio" type="button" title="Toggle Cosmic Ambient Synth">Sound Off</button>
+      <button class="chip chip-btn" id="btn-hide" type="button" title="Hide UI (H)">Hide UI</button>
+    </div>
+
+    <div class="hints">
+      <span class="hint-pill"><kbd>Drag</kbd> Orbit</span>
+      <span class="hint-pill"><kbd>Scroll</kbd> Zoom</span>
+      <span class="hint-pill"><kbd>Space</kbd> Pulse Burst</span>
+      <span class="hint-pill"><kbd>H</kbd> Toggle HUD</span>
+    </div>
+
+    <div class="dock" id="dock">
+      <div class="dock-header" id="dock-header">
+        <span>Choreography</span>
+        <button class="dock-toggle" id="dock-toggle" type="button" aria-label="Collapse controls">⌄</button>
+      </div>
+      <div class="dock-body">
+        <div>
+          <div class="section-label">Camera Mode</div>
+          <div class="segmented" id="mode-group">
+            <button class="seg-btn active" data-mode="drift" type="button">Drift</button>
+            <button class="seg-btn" data-mode="orbit" type="button">Orbit</button>
+            <button class="seg-btn" data-mode="warp" type="button">Warp</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-label">Nebula Palette</div>
+          <div class="palettes" id="palette-group">
+            <button class="swatch-btn active" data-palette="nebula" type="button">
+              <span class="swatch" style="background: linear-gradient(90deg, #1b165e, #24e6ff, #ff47c2, #ffd166);"></span>
+              <span>Core</span>
+            </button>
+            <button class="swatch-btn" data-palette="solar" type="button">
+              <span class="swatch" style="background: linear-gradient(90deg, #2a0a18, #ff4d2e, #ff9f1c, #ffe8a3);"></span>
+              <span>Solar</span>
+            </button>
+            <button class="swatch-btn" data-palette="aurora" type="button">
+              <span class="swatch" style="background: linear-gradient(90deg, #071f2e, #00f5b8, #4ea8ff, #c77dff);"></span>
+              <span>Aurora</span>
+            </button>
+            <button class="swatch-btn" data-palette="quasar" type="button">
+              <span class="swatch" style="background: linear-gradient(90deg, #1e0b40, #a23bff, #ff3e9d, #e0f2ff);"></span>
+              <span>Quasar</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta"><span>Motion Speed</span><strong id="val-speed">1.0×</strong></div>
+          <input id="ctrl-speed" type="range" min="0.1" max="2.5" step="0.05" value="1.0" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta"><span>Curl Swirl</span><strong id="val-swirl">1.0</strong></div>
+          <input id="ctrl-swirl" type="range" min="0.0" max="2.2" step="0.05" value="1.0" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-meta"><span>Nebula Energy</span><strong id="val-energy">1.15</strong></div>
+          <input id="ctrl-energy" type="range" min="0.4" max="2.0" step="0.05" value="1.15" />
+        </div>
+
+        <div class="action-row">
+          <button class="primary-btn" id="btn-pulse" type="button">Pulse Burst</button>
+          <button class="secondary-btn" id="btn-rings" type="button">Astrolabe On</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="fallback">
+    <div>
+      <h2>WebGL Unavailable</h2>
+      <p>Your browser or device could not initialize a WebGL context for Motion Graphics Nebula. Try enabling hardware acceleration or opening this page in a modern Chromium, Firefox, or Safari browser.</p>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      if (typeof THREE === 'undefined') {
+        document.getElementById('fallback').style.display = 'flex';
+        return;
+      }
+
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      const PALETTES = {
+        nebula: {
+          bgVoid: new THREE.Color('#06061c'),
+          inner: new THREE.Color('#ffd470'),
+          midA: new THREE.Color('#28ecff'),
+          midB: new THREE.Color('#ff3ec8'),
+          outer: new THREE.Color('#221a70'),
+          accentHex: '#38e8ff',
+          ringA: new THREE.Color('#38e8ff'),
+          ringB: new THREE.Color('#ff47c2')
+        },
+        solar: {
+          bgVoid: new THREE.Color('#12040a'),
+          inner: new THREE.Color('#fff1b8'),
+          midA: new THREE.Color('#ff9b26'),
+          midB: new THREE.Color('#ff3450'),
+          outer: new THREE.Color('#3d0a20'),
+          accentHex: '#ff9b26',
+          ringA: new THREE.Color('#ffd166'),
+          ringB: new THREE.Color('#ff3450')
+        },
+        aurora: {
+          bgVoid: new THREE.Color('#040f17'),
+          inner: new THREE.Color('#d9fffa'),
+          midA: new THREE.Color('#00f5be'),
+          midB: new THREE.Color('#479bff'),
+          outer: new THREE.Color('#3b1875'),
+          accentHex: '#00f5be',
+          ringA: new THREE.Color('#00f5be'),
+          ringB: new THREE.Color('#a470ff')
+        },
+        quasar: {
+          bgVoid: new THREE.Color('#090418'),
+          inner: new THREE.Color('#eef7ff'),
+          midA: new THREE.Color('#b44cff'),
+          midB: new THREE.Color('#ff3c9b'),
+          outer: new THREE.Color('#1d1b6e'),
+          accentHex: '#c66bff',
+          ringA: new THREE.Color('#e0f2ff'),
+          ringB: new THREE.Color('#ff3c9b')
+        }
+      };
+
+      const state = {
+        mode: 'drift',
+        paletteKey: 'nebula',
+        speed: prefersReducedMotion ? 0.15 : 1.0,
+        swirl: 1.0,
+        energy: 1.15,
+        showRings: true,
+        audioOn: false,
+        hudHidden: false,
+        pulse: 0.0,
+        shockProgress: 1.5,
+        audioLow: 0.0,
+        audioMid: 0.0,
+        audioHigh: 0.0,
+        pointerX: 0.0,
+        pointerY: 0.0,
+        targetPointerX: 0.0,
+        targetPointerY: 0.0,
+        isDragging: false,
+        lastDragX: 0,
+        lastDragY: 0,
+        camTheta: 0.6,
+        camPhi: 1.18,
+        camRadius: 24,
+        targetTheta: 0.6,
+        targetPhi: 1.18,
+        targetRadius: 24,
+        simTime: 0
+      };
+
+      const activeColors = {
+        bgVoid: PALETTES.nebula.bgVoid.clone(),
+        inner: PALETTES.nebula.inner.clone(),
+        midA: PALETTES.nebula.midA.clone(),
+        midB: PALETTES.nebula.midB.clone(),
+        outer: PALETTES.nebula.outer.clone(),
+        ringA: PALETTES.nebula.ringA.clone(),
+        ringB: PALETTES.nebula.ringB.clone()
+      };
+
+      const container = document.getElementById('canvas-container');
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false });
+      } catch (err) {
+        document.getElementById('fallback').style.display = 'flex';
+        return;
+      }
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+      } else if ('outputEncoding' in renderer && THREE.sRGBEncoding) {
+        renderer.outputEncoding = THREE.sRGBEncoding;
+      }
+      container.appendChild(renderer.domElement);
+
+      let contextLost = false;
+      renderer.domElement.addEventListener('webglcontextlost', function (e) { e.preventDefault(); contextLost = true; }, false);
+      renderer.domElement.addEventListener('webglcontextrestored', function () { contextLost = false; }, false);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 450);
+
+      // 1. Domain-Warped Nebula Sky Dome
+      const skyGeo = new THREE.SphereGeometry(165, 48, 32);
+      const skyUniforms = {
+        uTime: { value: 0 },
+        uEnergy: { value: state.energy },
+        uSwirl: { value: state.swirl },
+        uPulse: { value: 0 },
+        uPointer: { value: new THREE.Vector2(0, 0) },
+        uVoid: { value: activeColors.bgVoid },
+        uOuter: { value: activeColors.outer },
+        uMidA: { value: activeColors.midA },
+        uMidB: { value: activeColors.midB },
+        uInner: { value: activeColors.inner }
+      };
+
+      const skyMat = new THREE.ShaderMaterial({
+        uniforms: skyUniforms,
+        side: THREE.BackSide,
+        depthWrite: false,
+        vertexShader: `
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          varying vec3 vDir;
+          uniform float uTime, uEnergy, uSwirl, uPulse;
+          uniform vec2 uPointer;
+          uniform vec3 uVoid, uOuter, uMidA, uMidB, uInner;
+
+          float hash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+          }
+          float vnoise(vec2 p) {
+            vec2 i = floor(p), f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+                       mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+          }
+          const mat2 ROT = mat2(0.87758, 0.47943, -0.47943, 0.87758);
+          float fbm(vec2 p) {
+            float v = 0.0, a = 0.5;
+            for (int i = 0; i < 5; i++) {
+              v += a * vnoise(p);
+              p = ROT * p * 2.04 + vec2(1.7, 9.2);
+              a *= 0.5;
+            }
+            return v;
+          }
+          float pattern(vec2 p, out vec2 q, out vec2 r) {
+            float t = uTime * 0.055;
+            q = vec2(fbm(p + vec2(t, 0.0)), fbm(p + vec2(5.2, 1.3 - t * 0.8)));
+            float w = 1.65 + uSwirl * 0.85;
+            r = vec2(fbm(p + w * q + vec2(1.7, 9.2) + 0.12 * t),
+                     fbm(p + w * q + vec2(8.3, 2.8) - 0.10 * t));
+            return fbm(p + w * r);
+          }
+          void main() {
+            vec3 d = normalize(vDir);
+            vec2 p = vec2(atan(d.z, d.x) * 0.9, asin(clamp(d.y, -1.0, 1.0)) * 2.2) + uPointer * 0.35;
+            vec2 q, r;
+            float f = pattern(p, q, r);
+            float plane = exp(-pow(abs(d.y * 2.4 + sin(d.x * 2.2) * 0.25), 1.5));
+            float density = clamp(f * (0.45 + 0.85 * plane), 0.0, 1.0);
+            vec3 col = uVoid;
+            col = mix(col, uOuter, smoothstep(0.16, 0.65, density));
+            col = mix(col, uMidA, smoothstep(0.28, 0.78, length(q) * plane * 1.15));
+            col = mix(col, uMidB, smoothstep(0.32, 0.85, r.x * (0.4 + 0.7 * plane)));
+            float filament = pow(max(f * r.y * plane, 0.0), 2.4);
+            col += uInner * filament * (0.85 + uPulse * 0.8);
+            col *= (0.72 + 0.38 * uEnergy) + uPulse * 0.18;
+            float grain = (hash21(gl_FragCoord.xy + fract(uTime)) - 0.5) * 0.015;
+            gl_FragColor = vec4(max(col + grain, 0.0), 1.0);
+          }
+        `
+      });
+      scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+      // 2. Volumetric Nebula Cloud (6,500 additive soft particles)
+      const CLOUD_COUNT = 6500;
+      const cloudGeo = new THREE.BufferGeometry();
+      const cloudPos = new Float32Array(CLOUD_COUNT * 3);
+      const cloudSeed = new Float32Array(CLOUD_COUNT * 3);
+      const cloudSize = new Float32Array(CLOUD_COUNT);
+      const cloudColorMix = new Float32Array(CLOUD_COUNT);
+
+      for (let i = 0; i < CLOUD_COUNT; i++) {
+        const arm = i % 3;
+        const t = Math.pow(Math.random(), 0.72);
+        const radius = 1.6 + t * 22.0;
+        const angle = (arm / 3) * Math.PI * 2.0 + radius * 0.34 + (Math.random() - 0.5) * (0.9 + t * 1.45);
+        cloudPos[i * 3] = Math.cos(angle) * radius;
+        cloudPos[i * 3 + 1] = (Math.random() - 0.5) * (2.6 + t * 4.5) * (Math.random() * 0.85 + 0.15);
+        cloudPos[i * 3 + 2] = Math.sin(angle) * radius;
+        cloudSeed[i * 3] = radius;
+        cloudSeed[i * 3 + 1] = Math.random() * Math.PI * 2.0;
+        cloudSeed[i * 3 + 2] = Math.random();
+        cloudSize[i] = 16.0 + Math.random() * 54.0 * (1.0 - t * 0.35);
+        cloudColorMix[i] = t;
+      }
+
+      cloudGeo.setAttribute('position', new THREE.BufferAttribute(cloudPos, 3));
+      cloudGeo.setAttribute('aSeed', new THREE.BufferAttribute(cloudSeed, 3));
+      cloudGeo.setAttribute('aSize', new THREE.BufferAttribute(cloudSize, 1));
+      cloudGeo.setAttribute('aColorMix', new THREE.BufferAttribute(cloudColorMix, 1));
+
+      const cloudUniforms = {
+        uTime: { value: 0 },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uSwirl: { value: state.swirl },
+        uEnergy: { value: state.energy },
+        uPulse: { value: 0 },
+        uInner: { value: activeColors.inner },
+        uMidA: { value: activeColors.midA },
+        uMidB: { value: activeColors.midB },
+        uOuter: { value: activeColors.outer }
+      };
+
+      const cloudMat = new THREE.ShaderMaterial({
+        uniforms: cloudUniforms,
+        transparent: true, depthWrite: false, depthTest: true,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `
+          attribute vec3 aSeed;
+          attribute float aSize, aColorMix;
+          uniform float uTime, uPixelRatio, uSwirl, uPulse;
+          varying float vColorMix, vBand, vFade;
+          void main() {
+            vec3 p = position;
+            float r = max(aSeed.x, 0.001), phase = aSeed.y, layer = aSeed.z;
+            float ang = uTime * (0.12 + 0.35 / (1.0 + r * 0.14)) * (0.65 + uSwirl * 0.45) * (layer > 0.5 ? 1.0 : -0.78);
+            p.xz = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * p.xz;
+            float wave = uSwirl * 0.9;
+            p.x += sin(p.z * 0.18 + uTime * 0.65 + phase) * wave;
+            p.y += cos(p.x * 0.16 - uTime * 0.52 + phase) * wave * 0.72;
+            p.z += sin(p.y * 0.24 + uTime * 0.58 + phase * 1.3) * wave;
+            p *= 1.0 + uPulse * 0.18 * exp(-abs(r - (1.0 - uPulse) * 18.0) * 0.22);
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            float dist = max(-mv.z, 0.5);
+            gl_PointSize = clamp(aSize * uPixelRatio * (18.0 / dist) * (1.0 + uPulse * 0.28), 1.0, 96.0);
+            vColorMix = aColorMix; vBand = layer;
+            vFade = smoothstep(1.2, 4.5, dist) * (0.55 + 0.45 * sin(uTime * 1.1 + phase));
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          uniform float uEnergy, uPulse;
+          uniform vec3 uInner, uMidA, uMidB, uOuter;
+          varying float vColorMix, vBand, vFade;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            float glow = pow(max(1.0 - 2.0 * d, 0.0), 3.0);
+            if (glow <= 0.002) discard;
+            vec3 mid = mix(uMidA, uMidB, smoothstep(0.18, 0.82, vBand));
+            vec3 col = mix(uInner, mid, smoothstep(0.0, 0.46, vColorMix));
+            col = mix(col, uOuter, smoothstep(0.45, 1.0, vColorMix));
+            gl_FragColor = vec4(col * (1.0 + uPulse * 0.35), glow * vFade * (0.14 + 0.14 * uEnergy + uPulse * 0.12));
+          }
+        `
+      });
+      scene.add(new THREE.Points(cloudGeo, cloudMat));
+
+      // 3. Spectral Starfield (3,500 twinkling stars)
+      const STAR_COUNT = 3500;
+      const starGeo = new THREE.BufferGeometry();
+      const starPos = new Float32Array(STAR_COUNT * 3);
+      const starCol = new Float32Array(STAR_COUNT * 3);
+      const starSize = new Float32Array(STAR_COUNT);
+      const starPhase = new Float32Array(STAR_COUNT);
+      const spectral = [new THREE.Color('#b6d8ff'), new THREE.Color('#eef5ff'), new THREE.Color('#fff2cc'), new THREE.Color('#ffd0b5'), new THREE.Color('#9ff5ff')];
+
+      for (let i = 0; i < STAR_COUNT; i++) {
+        const theta = Math.random() * 2.0 * Math.PI;
+        const phi = Math.acos(2.0 * Math.random() - 1.0);
+        const r = 34 + Math.random() * 115;
+        starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        starPos[i * 3 + 1] = r * Math.cos(phi);
+        starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        const c = spectral[Math.floor(Math.random() * spectral.length)];
+        starCol[i * 3] = c.r; starCol[i * 3 + 1] = c.g; starCol[i * 3 + 2] = c.b;
+        starSize[i] = 1.6 + Math.pow(Math.random(), 2.6) * 10.0;
+        starPhase[i] = Math.random() * Math.PI * 2.0;
+      }
+
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+      starGeo.setAttribute('aColor', new THREE.BufferAttribute(starCol, 3));
+      starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSize, 1));
+      starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhase, 1));
+
+      const starUniforms = { uTime: { value: 0 }, uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) }, uPulse: { value: 0 } };
+      const starMat = new THREE.ShaderMaterial({
+        uniforms: starUniforms,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: `
+          attribute vec3 aColor; attribute float aSize, aPhase;
+          uniform float uTime, uPixelRatio, uPulse;
+          varying vec3 vColor; varying float vTwinkle;
+          void main() {
+            vColor = aColor;
+            vTwinkle = 0.55 + 0.45 * sin(uTime * (1.2 + mod(aPhase, 2.5)) + aPhase);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = clamp(aSize * uPixelRatio * (48.0 / max(-mv.z, 1.0)) * (1.0 + uPulse * 0.25), 1.0, 20.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          precision highp float; varying vec3 vColor; varying float vTwinkle;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            float core = pow(max(1.0 - 2.0 * d, 0.0), 4.0);
+            if (core <= 0.002) discard;
+            gl_FragColor = vec4(vColor * (1.15 + vTwinkle * 0.5), core * vTwinkle);
+          }
+        `
+      });
+      const starPoints = new THREE.Points(starGeo, starMat);
+      scene.add(starPoints);
+
+      // 4. Central Plasma Singularity Core
+      const coreGroup = new THREE.Group();
+      scene.add(coreGroup);
+
+      const coreGeo = new THREE.IcosahedronGeometry(2.15, 5);
+      const coreUniforms = { uTime: { value: 0 }, uEnergy: { value: state.energy }, uPulse: { value: 0 }, uInner: { value: activeColors.inner }, uMidA: { value: activeColors.midA }, uMidB: { value: activeColors.midB } };
+      const coreMat = new THREE.ShaderMaterial({
+        uniforms: coreUniforms,
+        vertexShader: `
+          uniform float uTime, uPulse; varying vec3 vNormal, vPos; varying float vDisp;
+          void main() {
+            float disp = sin(position.x * 2.4 + uTime * 1.9) * cos(position.y * 2.2 - uTime * 1.5) * sin(position.z * 2.3 + uTime * 1.7) * (0.22 + uPulse * 0.35);
+            vNormal = normalize(normalMatrix * normal);
+            vPos = (modelViewMatrix * vec4(position + normal * disp, 1.0)).xyz;
+            vDisp = disp;
+            gl_Position = projectionMatrix * vec4(vPos, 1.0);
+          }
+        `,
+        fragmentShader: `
+          precision highp float;
+          uniform float uEnergy, uPulse; uniform vec3 uInner, uMidA, uMidB;
+          varying vec3 vNormal, vPos; varying float vDisp;
+          void main() {
+            float fresnel = pow(max(1.0 - max(dot(vNormal, normalize(-vPos)), 0.0), 0.0), 2.6);
+            vec3 base = mix(uMidB, uMidA, smoothstep(-0.25, 0.25, vDisp));
+            vec3 col = mix(base * 0.35, uInner, fresnel * 0.95) + uMidA * fresnel * (0.75 + uEnergy * 0.4 + uPulse * 0.9);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      coreGroup.add(new THREE.Mesh(coreGeo, coreMat));
+
+      const cageGeo = new THREE.IcosahedronGeometry(3.05, 1);
+      const cageMat = new THREE.MeshBasicMaterial({ color: activeColors.ringA, wireframe: true, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
+      const cageMesh = new THREE.Mesh(cageGeo, cageMat);
+      coreGroup.add(cageMesh);
+
+      function makeGlowTexture() {
+        const size = 256, c = document.createElement('canvas');
+        c.width = size; c.height = size;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+        g.addColorStop(0.0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.18, 'rgba(255,238,195,0.8)');
+        g.addColorStop(0.45, 'rgba(82,224,255,0.26)');
+        g.addColorStop(1.0, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
+        return new THREE.CanvasTexture(c);
+      }
+      const haloTex = makeGlowTexture();
+      const haloMat = new THREE.SpriteMaterial({ map: haloTex, color: activeColors.midA, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
+      const haloSprite = new THREE.Sprite(haloMat);
+      haloSprite.scale.set(16, 16, 1);
+      coreGroup.add(haloSprite);
+
+      // 5. Kinetic Astrolabe & InstancedMesh Shards (1 draw call)
+      const astrolabeGroup = new THREE.Group();
+      scene.add(astrolabeGroup);
+
+      function makeRing(r, tube, colorObj, opacity, rx, ry) {
+        const m = new THREE.Mesh(
+          new THREE.TorusGeometry(r, tube, 16, 160),
+          new THREE.MeshBasicMaterial({ color: colorObj, transparent: true, opacity: opacity, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        m.rotation.x = rx; m.rotation.y = ry;
+        return m;
+      }
+      const ring1 = makeRing(5.8, 0.032, activeColors.ringA, 0.72, Math.PI * 0.44, 0.18);
+      const ring2 = makeRing(8.2, 0.025, activeColors.ringB, 0.58, -Math.PI * 0.34, 0.62);
+      const ring3 = makeRing(11.4, 0.02, activeColors.inner, 0.34, Math.PI * 0.18, -0.45);
+      astrolabeGroup.add(ring1, ring2, ring3);
+
+      const shockGeo = new THREE.RingGeometry(0.85, 1.0, 96);
+      const shockMat = new THREE.MeshBasicMaterial({ color: activeColors.inner, side: THREE.DoubleSide, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+      const shockMesh = new THREE.Mesh(shockGeo, shockMat);
+      scene.add(shockMesh);
+
+      const SHARD_COUNT = 180;
+      const shardGeo = new THREE.OctahedronGeometry(0.18, 0);
+      const shardMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+      const shardInst = new THREE.InstancedMesh(shardGeo, shardMat, SHARD_COUNT);
+      const shardData = [], dummy = new THREE.Object3D(), tmpColor = new THREE.Color();
+      for (let i = 0; i < SHARD_COUNT; i++) {
+        shardData.push({
+          orbitR: 5.4 + Math.random() * 14.5,
+          angle: Math.random() * Math.PI * 2,
+          speed: (0.18 + Math.random() * 0.42) * (i % 2 === 0 ? 1 : -1),
+          tiltX: (Math.random() - 0.5) * 1.1,
+          scale: 0.5 + Math.random() * 1.35,
+          phase: Math.random() * Math.PI * 2
+        });
+        tmpColor.copy(i % 3 === 0 ? activeColors.inner : i % 2 === 0 ? activeColors.ringA : activeColors.ringB);
+        shardInst.setColorAt(i, tmpColor);
+      }
+      if (shardInst.instanceColor) shardInst.instanceColor.needsUpdate = true;
+      astrolabeGroup.add(shardInst);
+
+      // Optional Web Audio Ambient Synth
+      let audioCtx = null, analyser = null, freqData = null, masterGain = null;
+      function toggleAudio() {
+        const btn = document.getElementById('btn-audio');
+        if (!state.audioOn) {
+          try {
+            if (!audioCtx) {
+              const AC = window.AudioContext || window.webkitAudioContext;
+              audioCtx = new AC();
+              analyser = audioCtx.createAnalyser(); analyser.fftSize = 256;
+              freqData = new Uint8Array(analyser.frequencyBinCount);
+              masterGain = audioCtx.createGain(); masterGain.gain.value = 0.0001;
+              const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 460; filter.Q.value = 2.5;
+              [73.42, 110.0, 146.83, 174.61, 220.0, 329.63].forEach(function (hz, idx) {
+                const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                osc.type = idx < 2 ? 'sine' : 'triangle'; osc.frequency.value = hz; osc.detune.value = (idx - 2.5) * 6;
+                g.gain.value = idx < 2 ? 0.16 : 0.055;
+                osc.connect(g); g.connect(filter); osc.start();
+              });
+              const lfo = audioCtx.createOscillator(), lg = audioCtx.createGain();
+              lfo.frequency.value = 0.11; lg.gain.value = 240; lfo.connect(lg); lg.connect(filter.frequency); lfo.start();
+              filter.connect(masterGain); masterGain.connect(analyser); analyser.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+            masterGain.gain.setTargetAtTime(0.24, audioCtx.currentTime, 0.35);
+            state.audioOn = true; btn.textContent = 'Sound On'; btn.classList.add('active');
+          } catch (e) { state.audioOn = false; btn.textContent = 'No Audio'; }
+        } else {
+          if (masterGain && audioCtx) {
+            masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+            masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.25);
+          }
+          state.audioOn = false; btn.textContent = 'Sound Off'; btn.classList.remove('active');
+        }
+      }
+
+      function triggerPulse() { state.pulse = 1.0; state.shockProgress = 0.0; }
+      function setPalette(key) {
+        if (!PALETTES[key]) return;
+        state.paletteKey = key;
+        document.documentElement.style.setProperty('--accent', PALETTES[key].accentHex);
+        document.querySelectorAll('#palette-group .swatch-btn').forEach(function (el) { el.classList.toggle('active', el.dataset.palette === key); });
+      }
+      function setMode(mode) {
+        state.mode = mode;
+        document.querySelectorAll('#mode-group .seg-btn').forEach(function (el) { el.classList.toggle('active', el.dataset.mode === mode); });
+      }
+      function toggleHud() { state.hudHidden = !state.hudHidden; document.getElementById('hud').classList.toggle('hidden', state.hudHidden); }
+      function toggleDock() { document.getElementById('dock').classList.toggle('collapsed'); }
+
+      document.getElementById('mode-group').addEventListener('click', function (e) { const b = e.target.closest('.seg-btn'); if (b) setMode(b.dataset.mode); });
+      document.getElementById('palette-group').addEventListener('click', function (e) { const b = e.target.closest('.swatch-btn'); if (b) setPalette(b.dataset.palette); });
+      document.getElementById('ctrl-speed').addEventListener('input', function (e) { state.speed = parseFloat(e.target.value); document.getElementById('val-speed').textContent = state.speed.toFixed(2) + '×'; });
+      document.getElementById('ctrl-swirl').addEventListener('input', function (e) { state.swirl = parseFloat(e.target.value); document.getElementById('val-swirl').textContent = state.swirl.toFixed(2); });
+      document.getElementById('ctrl-energy').addEventListener('input', function (e) { state.energy = parseFloat(e.target.value); document.getElementById('val-energy').textContent = state.energy.toFixed(2); });
+      document.getElementById('btn-pulse').addEventListener('click', triggerPulse);
+      document.getElementById('btn-audio').addEventListener('click', toggleAudio);
+      document.getElementById('btn-hide').addEventListener('click', toggleHud);
+      document.getElementById('btn-rings').addEventListener('click', function (e) {
+        state.showRings = !state.showRings; astrolabeGroup.visible = state.showRings;
+        e.currentTarget.textContent = state.showRings ? 'Astrolabe On' : 'Astrolabe Off';
+        e.currentTarget.classList.toggle('active', !state.showRings);
+      });
+      document.getElementById('dock-header').addEventListener('click', function (e) { if (e.target.id !== 'dock-toggle') toggleDock(); });
+      document.getElementById('dock-toggle').addEventListener('click', toggleDock);
+
+      const dom = renderer.domElement;
+      dom.addEventListener('pointerdown', function (e) { state.isDragging = true; state.lastDragX = e.clientX; state.lastDragY = e.clientY; dom.setPointerCapture(e.pointerId); });
+      dom.addEventListener('pointermove', function (e) {
+        state.targetPointerX = (e.clientX / window.innerWidth) * 2 - 1;
+        state.targetPointerY = (e.clientY / window.innerHeight) * 2 - 1;
+        if (state.isDragging) {
+          const dx = e.clientX - state.lastDragX, dy = e.clientY - state.lastDragY;
+          state.lastDragX = e.clientX; state.lastDragY = e.clientY;
+          state.targetTheta -= dx * 0.0065;
+          state.targetPhi = Math.max(0.25, Math.min(Math.PI - 0.25, state.targetPhi - dy * 0.0065));
+          if (state.mode === 'drift') setMode('orbit');
+        }
+      });
+      dom.addEventListener('pointerup', function () { state.isDragging = false; });
+      dom.addEventListener('pointercancel', function () { state.isDragging = false; });
+      dom.addEventListener('wheel', function (e) { e.preventDefault(); state.targetRadius = Math.max(8, Math.min(54, state.targetRadius + e.deltaY * 0.02)); }, { passive: false });
+
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'Space') { e.preventDefault(); triggerPulse(); }
+        else if (e.key === 'h' || e.key === 'H') toggleHud();
+        else if (e.key === '1') setMode('drift');
+        else if (e.key === '2') setMode('orbit');
+        else if (e.key === '3') setMode('warp');
+      });
+
+      function onResize() {
+        const w = window.innerWidth, h = Math.max(window.innerHeight, 1), pr = Math.min(window.devicePixelRatio || 1, 2);
+        camera.aspect = w / h; camera.updateProjectionMatrix();
+        renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
+        cloudUniforms.uPixelRatio.value = pr; starUniforms.uPixelRatio.value = pr;
+      }
+      window.addEventListener('resize', onResize);
+
+      let lastTime = performance.now(), fpsFrames = 0, fpsAccum = 0, rafId = 0;
+      const fpsEl = document.getElementById('fps-badge');
+
+      function animate(now) {
+        rafId = requestAnimationFrame(animate);
+        if (contextLost) return;
+        const rawDt = (now - lastTime) * 0.001; lastTime = now;
+        const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+
+        fpsFrames++; fpsAccum += rawDt;
+        if (fpsAccum >= 0.5) { fpsEl.textContent = Math.round(fpsFrames / fpsAccum) + ' FPS'; fpsFrames = 0; fpsAccum = 0; }
+
+        if (state.audioOn && analyser && freqData) {
+          analyser.getByteFrequencyData(freqData);
+          let lo = 0, mid = 0, hi = 0;
+          for (let i = 0; i < 12; i++) lo += freqData[i];
+          for (let i = 12; i < 42; i++) mid += freqData[i];
+          for (let i = 42; i < 96; i++) hi += freqData[i];
+          state.audioLow = THREE.MathUtils.lerp(state.audioLow, lo / (12 * 255), 0.14);
+          state.audioMid = THREE.MathUtils.lerp(state.audioMid, mid / (30 * 255), 0.14);
+          state.audioHigh = THREE.MathUtils.lerp(state.audioHigh, hi / (54 * 255), 0.14);
+        } else { state.audioLow *= 0.92; state.audioMid *= 0.92; state.audioHigh *= 0.92; }
+
+        state.simTime += dt * state.speed * (state.mode === 'warp' ? 2.15 : 1.0) * (1.0 + state.audioLow * 0.45);
+        const t = state.simTime;
+        state.pulse = Math.max(0, state.pulse - dt * 1.15);
+        const ep = Math.min(1.5, state.pulse + state.audioLow * 0.35);
+
+        const tp = PALETTES[state.paletteKey], cl = Math.min(dt * 3.8, 1.0);
+        Object.keys(activeColors).forEach(function (k) { activeColors[k].lerp(tp[k], cl); });
+
+        state.pointerX = THREE.MathUtils.lerp(state.pointerX, state.targetPointerX, 0.06);
+        state.pointerY = THREE.MathUtils.lerp(state.pointerY, state.targetPointerY, 0.06);
+
+        skyUniforms.uTime.value = t; skyUniforms.uEnergy.value = state.energy + state.audioMid * 0.35; skyUniforms.uSwirl.value = state.swirl; skyUniforms.uPulse.value = ep; skyUniforms.uPointer.value.set(state.pointerX, -state.pointerY);
+        cloudUniforms.uTime.value = t; cloudUniforms.uSwirl.value = state.swirl + state.audioHigh * 0.55; cloudUniforms.uEnergy.value = state.energy + state.audioMid * 0.4; cloudUniforms.uPulse.value = ep;
+        starUniforms.uTime.value = t; starUniforms.uPulse.value = ep;
+        coreUniforms.uTime.value = t; coreUniforms.uEnergy.value = state.energy; coreUniforms.uPulse.value = ep;
+
+        cageMesh.rotation.y = t * 0.24; cageMesh.rotation.x = Math.sin(t * 0.35) * 0.3; cageMat.color.copy(activeColors.ringA);
+        const hs = 14.5 + Math.sin(t * 1.4) * 1.8 + ep * 6.5; haloSprite.scale.set(hs, hs, 1); haloMat.color.copy(activeColors.midA);
+
+        if (state.shockProgress < 1.2) {
+          state.shockProgress += dt * 1.25;
+          shockMesh.scale.setScalar(1.5 + state.shockProgress * 28.0);
+          shockMesh.lookAt(camera.position);
+          shockMat.opacity = Math.max(0, (1.0 - state.shockProgress / 1.2) * 0.85);
+          shockMat.color.copy(activeColors.inner);
+        } else { shockMat.opacity = 0; }
+
+        ring1.rotation.z = t * 0.28; ring1.material.color.copy(activeColors.ringA);
+        ring2.rotation.z = -t * 0.21; ring2.rotation.x = -Math.PI * 0.34 + Math.sin(t * 0.22) * 0.12; ring2.material.color.copy(activeColors.ringB);
+        ring3.rotation.y = t * 0.14; ring3.material.color.copy(activeColors.inner);
+
+        if (state.showRings) {
+          for (let i = 0; i < SHARD_COUNT; i++) {
+            const d = shardData[i], ang = d.angle + t * d.speed;
+            const r = d.orbitR + Math.sin(t * 0.9 + d.phase) * 0.65 + ep * 1.2;
+            const x = Math.cos(ang) * r, z = Math.sin(ang) * r;
+            dummy.position.set(x, Math.sin(ang * 2.0 + d.phase) * 1.8 + x * Math.sin(d.tiltX) * 0.22, z);
+            dummy.rotation.set(t * 1.2 + d.phase, t * 0.9, 0);
+            dummy.scale.setScalar(d.scale * (0.85 + Math.sin(t * 2.2 + d.phase) * 0.2 + ep * 0.35));
+            dummy.updateMatrix(); shardInst.setMatrixAt(i, dummy.matrix);
+          }
+          shardInst.instanceMatrix.needsUpdate = true;
+        }
+
+        let targetFov = 56;
+        if (state.mode === 'drift') { state.targetTheta += dt * 0.085 * state.speed; state.targetPhi = 1.18 + Math.sin(t * 0.23) * 0.22; state.targetRadius = 23.5 + Math.cos(t * 0.19) * 3.8; targetFov = 56 + ep * 4; }
+        else if (state.mode === 'warp') { state.targetTheta += dt * 0.42 * state.speed; state.targetPhi = 1.28 + Math.sin(t * 0.6) * 0.28; state.targetRadius = 15.5 + Math.sin(t * 0.8) * 5.2; targetFov = 86 + ep * 8; }
+        else { targetFov = 56 + ep * 3; }
+
+        state.camTheta = THREE.MathUtils.lerp(state.camTheta, state.targetTheta, 0.065);
+        state.camPhi = THREE.MathUtils.lerp(state.camPhi, state.targetPhi, 0.065);
+        state.camRadius = THREE.MathUtils.lerp(state.camRadius, state.targetRadius, 0.065);
+
+        camera.position.set(
+          state.camRadius * Math.sin(state.camPhi) * Math.cos(state.camTheta) + state.pointerX * 1.4,
+          state.camRadius * Math.cos(state.camPhi) - state.pointerY * 1.1,
+          state.camRadius * Math.sin(state.camPhi) * Math.sin(state.camTheta)
+        );
+        camera.lookAt(0, 0, 0);
+        if (Math.abs(camera.fov - targetFov) > 0.05) { camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 0.06); camera.updateProjectionMatrix(); }
+
+        starPoints.rotation.y = -t * 0.014;
+        renderer.render(scene, camera);
+      }
+
+      rafId = requestAnimationFrame(animate);
+      window.addEventListener('beforeunload', function () {
+        cancelAnimationFrame(rafId);
+        skyGeo.dispose(); skyMat.dispose(); cloudGeo.dispose(); cloudMat.dispose();
+        starGeo.dispose(); starMat.dispose(); coreGeo.dispose(); coreMat.dispose();
+        cageGeo.dispose(); cageMat.dispose(); haloTex.dispose(); haloMat.dispose();
+        shockGeo.dispose(); shockMat.dispose(); shardGeo.dispose(); shardMat.dispose();
+        renderer.dispose();
+      });
+    })();
+  </script>
+</body>
+</html>
